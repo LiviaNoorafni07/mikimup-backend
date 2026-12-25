@@ -4,6 +4,7 @@
  */
 package com.mikimup.backend.catalog;
 
+import com.fasterxml.jackson.annotation.JsonAlias;
 import jakarta.persistence.*;
 
 @Entity
@@ -14,9 +15,11 @@ public class Product {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @JsonAlias({"nama_product", "namaProduct"})
     @Column(nullable = false)
     private String name;
 
+    @JsonAlias({"harga"})
     @Column(nullable = false)
     private double price;
 

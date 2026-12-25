@@ -1,18 +1,21 @@
-/*
- * Click nbfs://nbhost/SystemFileSystem/Templates/Licenses/license-default.txt to change this license
- * Click nbfs://nbhost/SystemFileSystem/Templates/Classes/Class.java to edit this template
- */
 package com.mikimup.backend.transaction;
 
-import jakarta.persistence.*;
-import java.util.Date;
+import jakarta.persistence.CascadeType;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.OneToMany;
+import jakarta.persistence.Table;
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
 
 @Entity
-@Table(name = "`transaction`")
-/**
- *
- * @author USER
- */
+@Table(name = "transaction")
 public class Transaction {
 
     @Id
@@ -21,13 +24,16 @@ public class Transaction {
     private Integer idTransaction;
 
     @Column(name = "tanggal")
-    private Date tanggal;
+    private LocalDateTime tanggal;
 
-    @Column(name = "total_harga")
-    private double totalharga;
+    @Column(name = "total_harga", nullable = false, precision = 10, scale = 2)
+    private BigDecimal totalHarga;
 
-    @Column(name = "status")
+    @Column(name = "status", nullable = false, length = 20)
     private String status;
+
+    @OneToMany(mappedBy = "transaction", cascade = CascadeType.ALL, fetch = FetchType.EAGER)
+    private List<TransactionDetail> details = new ArrayList<>();
 
     public Integer getIdTransaction() {
         return idTransaction;
@@ -37,20 +43,20 @@ public class Transaction {
         this.idTransaction = idTransaction;
     }
 
-    public Date getTanggal() {
+    public LocalDateTime getTanggal() {
         return tanggal;
     }
 
-    public void setTanggal(Date tanggal) {
+    public void setTanggal(LocalDateTime tanggal) {
         this.tanggal = tanggal;
     }
 
-    public double getTotalharga() {
-        return totalharga;
+    public BigDecimal getTotalHarga() {
+        return totalHarga;
     }
 
-    public void setTotalharga(double totalharga) {
-        this.totalharga = totalharga;
+    public void setTotalHarga(BigDecimal totalHarga) {
+        this.totalHarga = totalHarga;
     }
 
     public String getStatus() {
@@ -59,5 +65,18 @@ public class Transaction {
 
     public void setStatus(String status) {
         this.status = status;
+    }
+
+    public List<TransactionDetail> getDetails() {
+        return details;
+    }
+
+    public void setDetails(List<TransactionDetail> details) {
+        this.details = details;
+    }
+
+    public void addDetail(TransactionDetail detail) {
+        detail.setTransaction(this);
+        this.details.add(detail);
     }
 }

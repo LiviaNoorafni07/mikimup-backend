@@ -4,22 +4,28 @@
  */
 package com.mikimup.backend.catalog;
 
-import jakarta.persistence.*;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.Table;
 
 @Entity
 @Table(name = "stok")
-/**
- *
- * @author USER
- */
 public class Stok {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
+    @Column(name = "id_stok", columnDefinition = "INT")
+    private Integer id;
 
-    @Column(name = "id_product", nullable = false)
-    private Long productId;
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "id_product", nullable = false, columnDefinition = "INT")
+    private Product product;
 
     @Column(name = "jumlah", nullable = false)
     private int jumlah;
@@ -27,23 +33,23 @@ public class Stok {
     @Column(name = "minimum", nullable = false)
     private int minimum;
 
-    @Column(name = "status", nullable = false)
+    @Column(name = "status", length = 30)
     private String status;
 
-    public Long getId() {
+    public Integer getId() {
         return id;
     }
 
-    public void setId(Long id) {
+    public void setId(Integer id) {
         this.id = id;
     }
 
-    public Long getProductId() {
-        return productId;
+    public Product getProduct() {
+        return product;
     }
 
-    public void setProductId(Long productId) {
-        this.productId = productId;
+    public void setProduct(Product product) {
+        this.product = product;
     }
 
     public int getJumlah() {

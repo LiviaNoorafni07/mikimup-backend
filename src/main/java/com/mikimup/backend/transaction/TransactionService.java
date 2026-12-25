@@ -4,10 +4,8 @@ import com.mikimup.backend.catalog.Product;
 import com.mikimup.backend.catalog.ProductRepository;
 import com.mikimup.backend.catalog.Stok;
 import com.mikimup.backend.catalog.StokRepository;
-import com.mikimup.backend.transaction.TransactionController.CreateRequest;
-import com.mikimup.backend.transaction.TransactionController.Response;
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
-import java.util.ArrayList;
 import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -15,99 +13,119 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class TransactionService {
 
-    private final ProductRepository productRepository;
-    private final StokRepository stokRepository;
     private final TransactionRepository transactionRepository;
     private final TransactionDetailRepository detailRepository;
+    private final ProductRepository productRepository;
+    private final StokRepository stokRepository;
 
     public TransactionService(
-            ProductRepository productRepository,
-            StokRepository stokRepository,
             TransactionRepository transactionRepository,
-            TransactionDetailRepository detailRepository
+            TransactionDetailRepository detailRepository,
+            ProductRepository productRepository,
+            StokRepository stokRepository
     ) {
-        this.productRepository = productRepository;
-        this.stokRepository = stokRepository;
         this.transactionRepository = transactionRepository;
         this.detailRepository = detailRepository;
+        this.productRepository = productRepository;
+        this.stokRepository = stokRepository;
     }
 
     @Transactional
-    public Response createTransaction(CreateRequest req) {
-        if (req == null || req.items == null || req.items.isEmpty()) {
-            throw new IllegalArgumentException("Keranjang belanjaan masih kosong!");
+    public Transaction createTransaction(CreateTransactionRequest request) {
+        if (request == null || request.getItems() == null || request.getItems().isEmpty()) {
+            throw new IllegalArgumentException("Item transaksi tidak boleh kosong");
         }
 
-        double total = 0;
-        List<DetailDraft> drafts = new ArrayList<>();
-        List<Stok> stokUpdates = new ArrayList<>();
+        Transaction tx = new Transaction();
+        tx.setTanggal(LocalDateTime.now());
+        tx.setStatus("PENDING");
 
-        for (CreateRequest.Item item : req.items) {
-            if (item.jumlah <= 0) {
-                throw new IllegalArgumentException("Jumlah produk harus lebih dari 0!");
+        BigDecimal total = BigDecimal.ZERO;
+
+        for (CreateTransactionRequest.ItemRequest item : request.getItems()) {
+            if (item.getIdProduct() == null || item.getJumlah() == null || item.getJumlah() <= 0) {
+                throw new IllegalArgumentException("Produk atau jumlah tidak valid");
             }
 
-            Long productId = Long.valueOf(item.idProduct);
+            Product product = productRepository.findById(item.getIdProduct().longValue())
+                    .orElseThrow(() -> new IllegalArgumentException("Produk tidak ditemukan: " + item.getIdProduct()));
 
-            Product product = productRepository.findById(productId)
-                    .orElseThrow(() -> new IllegalArgumentException("Produk tidak ditemukan: " + productId));
+            Stok stok = stokRepository.findByProductId(item.getIdProduct().longValue())
+                    .orElseThrow(() -> new IllegalArgumentException("Data stok tidak ditemukan untuk produk: " + item.getIdProduct()));
 
-            // TODO: samakan method di StokRepository (misal findByProductId / findByIdProduct)
-            Stok stok = stokRepository.findById(productId)
-                    .orElseThrow(() -> new IllegalStateException("Stok produk tidak ditemukan: " + productId));
-
-            // TODO: samakan getter/setter Stok (misal getJumlah/getQuantity/getStock)
-            int stokAwal = stok.getQuantity();
-            if (stokAwal < item.jumlah) {
-                throw new IllegalStateException("Stok tidak cukup untuk produk ID " + productId);
+            if (stok.getJumlah() < item.getJumlah()) {
+                throw new IllegalStateException("Stok tidak mencukupi untuk produk ID: " + item.getIdProduct());
             }
 
-            int sisa = stokAwal - item.jumlah;
-            stok.setQuantity(sisa);
-            stokUpdates.add(stok);
+            BigDecimal hargaSatuan = BigDecimal.valueOf(product.getPrice());
+            BigDecimal subtotal = hargaSatuan.multiply(BigDecimal.valueOf(item.getJumlah()));
 
-            // TODO: samakan getter Product (misal getHarga/getPrice, getNamaProduct/getName)
-            double hargaSatuan = product.getPrice();
-            double subtotal = hargaSatuan * item.jumlah;
-            total += subtotal;
+            TransactionDetail detail = new TransactionDetail();
+            detail.setIdProduct(item.getIdProduct());
+            detail.setJumlah(item.getJumlah());
+            detail.setSubtotal(subtotal);
+            tx.addDetail(detail);
 
-            drafts.add(new DetailDraft(productId, item.jumlah, subtotal));
+            total = total.add(subtotal);
         }
 
-        String method = req.paymentMethod == null ? "CASH" : req.paymentMethod.trim().toUpperCase();
-        PaymentStrategy strategy = "QRIS".equals(method) ? new QrisPayment() : new CashPayment();
-        if (!strategy.proses(total, req.paidAmount)) {
-            throw new IllegalArgumentException(strategy.getPesan());
-        }
-
-        double kembalian = "CASH".equals(method) ? Math.max(0, req.paidAmount - total) : 0;
-
-        // TODO: pastikan StokRepository extends JpaRepository agar saveAll tersedia
-        stokRepository.saveAll(stokUpdates);
-
-        Transaction trx = new Transaction();
-        // TODO: samakan setter Transaction (misal setTanggal/setCreatedAt, setTotalharga/setTotalPrice)
-        trx.setStatus("selesai");
-        Transaction savedTrx = transactionRepository.save(trx);
-
-        for (DetailDraft draft : drafts) {
-            TransactionDetail d = new TransactionDetail();
-            // TODO: samakan setter TransactionDetail sesuai field entity JPA-mu
-            detailRepository.save(d);
-        }
-
-        return new Response(1, "SUCCESS", strategy.getPesan(), total, kembalian);
+        tx.setTotalHarga(total);
+        return transactionRepository.save(tx);
     }
 
+    @Transactional
+    public Transaction confirmPayment(Integer idTransaction) {
+        Transaction tx = transactionRepository.findById(idTransaction)
+                .orElseThrow(() -> new IllegalArgumentException("Transaksi tidak ditemukan: " + idTransaction));
+
+        if ("PAID".equalsIgnoreCase(tx.getStatus())) {
+            throw new IllegalStateException("Transaksi sudah dibayar (konfirmasi ulang ditolak)");
+        }
+        if ("CANCELLED".equalsIgnoreCase(tx.getStatus())) {
+            throw new IllegalStateException("Transaksi yang dibatalkan tidak dapat dikonfirmasi");
+        }
+
+        List<TransactionDetail> details = detailRepository.findByTransaction_IdTransaction(idTransaction);
+        for (TransactionDetail d : details) {
+            Long productId = d.getIdProduct() == null ? null : d.getIdProduct().longValue();
+            Stok stok = stokRepository.findByProductId(productId)
+                    .orElseThrow(() -> new IllegalArgumentException("Stok tidak ditemukan untuk produk: " + d.getIdProduct()));
+
+            int sisa = stok.getJumlah() - d.getJumlah();
+            if (sisa < 0) {
+                throw new IllegalStateException("Stok tidak mencukupi saat konfirmasi produk ID: " + d.getIdProduct());
+            }
+
+            stok.setJumlah(sisa);
+            stok.setStatus(sisa <= stok.getMinimum() ? "menipis" : "tersedia");
+            stokRepository.save(stok);
+        }
+
+        tx.setStatus("PAID");
+        return transactionRepository.save(tx);
+    }
+
+    @Transactional
+    public Transaction cancelTransaction(Integer idTransaction) {
+        Transaction tx = transactionRepository.findById(idTransaction)
+                .orElseThrow(() -> new IllegalArgumentException("Transaksi tidak ditemukan: " + idTransaction));
+
+        if ("PAID".equalsIgnoreCase(tx.getStatus()) || "COMPLETED".equalsIgnoreCase(tx.getStatus())) {
+            throw new IllegalStateException("Transaksi yang sudah dibayar/selesai tidak dapat dibatalkan");
+        }
+
+        tx.setStatus("CANCELLED");
+        return transactionRepository.save(tx);
+    }
+
+    @Transactional(readOnly = true)
     public List<Transaction> getAllTransactions() {
-        return transactionRepository.findAll();
+        return transactionRepository.findAllByOrderByTanggalDesc();
     }
 
-    public List<TransactionDetail> getDetailsByTransactionId(int idTransaction) {
-        return detailRepository.findAll();
-    }
-
-    private record DetailDraft(Long productId, int jumlah, double subtotal) {
-
+    @Transactional(readOnly = true)
+    public Transaction getById(Integer idTransaction) {
+        return transactionRepository.findById(idTransaction)
+                .orElseThrow(() -> new IllegalArgumentException("Transaksi tidak ditemukan: " + idTransaction));
     }
 }

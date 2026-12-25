@@ -13,5 +13,5 @@ import org.springframework.data.jpa.repository.JpaRepository;
  */
 public interface TransactionDetailRepository extends JpaRepository<TransactionDetail, Integer> {
 
-    List<TransactionDetail> findByIdTransaction(int idTransaction);
+    List<TransactionDetail> findByTransaction_IdTransaction(Integer idTransaction);
 }
