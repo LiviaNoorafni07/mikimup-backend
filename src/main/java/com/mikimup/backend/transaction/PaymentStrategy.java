@@ -8,6 +8,9 @@ package com.mikimup.backend.transaction;
  *
  * @author USER
  */
-public class PaymentStrategy {
+public interface PaymentStrategy {
 
+    boolean proses(double total, double bayar);
+
+    String getPesan();
 }

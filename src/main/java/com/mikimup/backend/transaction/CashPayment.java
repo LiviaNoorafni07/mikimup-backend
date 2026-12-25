@@ -8,6 +8,22 @@ package com.mikimup.backend.transaction;
  *
  * @author USER
  */
-public class CashPayment {
+public class CashPayment implements PaymentStrategy {
 
+    private String pesan;
+
+    @Override
+    public boolean proses(double total, double bayar) {
+        if (bayar < total) {
+            pesan = "Uang pembayaran tunai kurang!";
+            return false;
+        }
+        pesan = "Kembalian: Rp " + String.format("%.0f", bayar - total);
+        return true;
+    }
+
+    @Override
+    public String getPesan() {
+        return pesan;
+    }
 }

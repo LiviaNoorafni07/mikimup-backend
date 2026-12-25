@@ -8,6 +8,18 @@ package com.mikimup.backend.transaction;
  *
  * @author USER
  */
-public class QrisPayment {
+public class QrisPayment implements PaymentStrategy {
 
+    private String pesan;
+
+    @Override
+    public boolean proses(double total, double bayar) {
+        pesan = "Pembayaran QRIS Berhasil Diverifikasi (Ref: QRIS-OK)";
+        return true;
+    }
+
+    @Override
+    public String getPesan() {
+        return pesan;
+    }
 }
