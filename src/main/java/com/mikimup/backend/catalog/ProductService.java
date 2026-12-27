@@ -4,9 +4,9 @@
  */
 package com.mikimup.backend.catalog;
 
-import org.springframework.stereotype.Service;
 import java.util.List;
 import java.util.Optional;
+import org.springframework.stereotype.Service;
 
 @Service
 public class ProductService {
@@ -21,7 +21,7 @@ public class ProductService {
         return repository.findAll();
     }
 
-    public Optional<Product> getProductById(Long id) {
+    public Optional<Product> getProductById(Integer id) {
         return repository.findById(id);
     }
 
@@ -29,7 +29,7 @@ public class ProductService {
         return repository.save(product);
     }
 
-    public void deleteProduct(Long id) {
+    public void deleteProduct(Integer id) {
         repository.deleteById(id);
     }
 }

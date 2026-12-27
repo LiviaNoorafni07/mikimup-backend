@@ -6,31 +6,37 @@ package com.mikimup.backend.catalog;
 
 import com.fasterxml.jackson.annotation.JsonAlias;
 import jakarta.persistence.*;
+import java.math.BigDecimal;
 
 @Entity
-@Table(name = "products")
+@Table(name = "product")
 public class Product {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
+    @Column(name = "id_product")
+    private Integer id;
 
     @JsonAlias({"nama_product", "namaProduct"})
-    @Column(nullable = false)
+    @Column(name = "nama_product", length = 100, nullable = false)
     private String name;
 
     @JsonAlias({"harga"})
-    @Column(nullable = false)
-    private double price;
+    @Column(name = "harga", precision = 10, scale = 2, nullable = false)
+    private BigDecimal price;
+
+    @JsonAlias({"kategori", "category"})
+    @Column(name = "kategori", length = 50, nullable = false)
+    private String kategori = "Umum";
 
     public Product() {
     }
 
-    public Long getId() {
+    public Integer getId() {
         return id;
     }
 
-    public void setId(Long id) {
+    public void setId(Integer id) {
         this.id = id;
     }
 
@@ -42,11 +48,19 @@ public class Product {
         this.name = name;
     }
 
-    public double getPrice() {
+    public BigDecimal getPrice() {
         return price;
     }
 
-    public void setPrice(double price) {
+    public void setPrice(BigDecimal price) {
         this.price = price;
+    }
+
+    public String getKategori() {
+        return kategori;
+    }
+
+    public void setKategori(String kategori) {
+        this.kategori = kategori;
     }
 }

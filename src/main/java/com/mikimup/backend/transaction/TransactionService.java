@@ -47,17 +47,17 @@ public class TransactionService {
                 throw new IllegalArgumentException("Produk atau jumlah tidak valid");
             }
 
-            Product product = productRepository.findById(item.getIdProduct().longValue())
+            Product product = productRepository.findById(item.getIdProduct())
                     .orElseThrow(() -> new IllegalArgumentException("Produk tidak ditemukan: " + item.getIdProduct()));
 
-            Stok stok = stokRepository.findByProductId(item.getIdProduct().longValue())
+            Stok stok = stokRepository.findByProduct_Id(item.getIdProduct())
                     .orElseThrow(() -> new IllegalArgumentException("Data stok tidak ditemukan untuk produk: " + item.getIdProduct()));
 
             if (stok.getJumlah() < item.getJumlah()) {
                 throw new IllegalStateException("Stok tidak mencukupi untuk produk ID: " + item.getIdProduct());
             }
 
-            BigDecimal hargaSatuan = BigDecimal.valueOf(product.getPrice());
+            BigDecimal hargaSatuan = product.getPrice() == null ? BigDecimal.ZERO : product.getPrice();
             BigDecimal subtotal = hargaSatuan.multiply(BigDecimal.valueOf(item.getJumlah()));
 
             TransactionDetail detail = new TransactionDetail();
@@ -87,8 +87,8 @@ public class TransactionService {
 
         List<TransactionDetail> details = detailRepository.findByTransaction_IdTransaction(idTransaction);
         for (TransactionDetail d : details) {
-            Long productId = d.getIdProduct() == null ? null : d.getIdProduct().longValue();
-            Stok stok = stokRepository.findByProductId(productId)
+            Integer productId = d.getIdProduct();
+            Stok stok = stokRepository.findByProduct_Id(productId)
                     .orElseThrow(() -> new IllegalArgumentException("Stok tidak ditemukan untuk produk: " + d.getIdProduct()));
 
             int sisa = stok.getJumlah() - d.getJumlah();
@@ -97,7 +97,13 @@ public class TransactionService {
             }
 
             stok.setJumlah(sisa);
-            stok.setStatus(sisa <= stok.getMinimum() ? "menipis" : "tersedia");
+            if (sisa == 0) {
+                stok.setStatus("habis");
+            } else if (sisa <= stok.getMinimum()) {
+                stok.setStatus("menipis");
+            } else {
+                stok.setStatus("tersedia");
+            }
             stokRepository.save(stok);
         }
 

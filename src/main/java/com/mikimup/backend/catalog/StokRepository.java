@@ -14,6 +14,4 @@ import org.springframework.data.jpa.repository.JpaRepository;
 public interface StokRepository extends JpaRepository<Stok, Integer> {
 
     Optional<Stok> findByProduct_Id(Integer productId);
-
-    Optional<Stok> findByProductId(Long productId);
 }
